@@ -7,8 +7,9 @@ import {
   CardHeader,
   CardTitle,
 } from "@skillers/ui";
-import { Gamepad2, TrendingUp, Trophy } from "lucide-react";
+import { Crown, Gamepad2, TrendingUp, Trophy } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useAuth } from "../contexts/auth-context";
 import { analyticsHttpService, type RankingEntry, type RankingFilter } from "../http/analytics.service";
 
 type FilterLabel = "Último Jogo" | "Mês Atual" | "Ano Atual" | "Sempre";
@@ -22,19 +23,75 @@ const FILTER_MAP: Record<FilterLabel, RankingFilter> = {
 
 const FILTER_LABELS: FilterLabel[] = ["Último Jogo", "Mês Atual", "Ano Atual", "Sempre"];
 
+// Estilos do pódio por posição (índice 0 = 1º lugar).
+// No desktop a ordem visual é 2º | 1º | 3º, com degraus de alturas decrescentes.
+const PODIUM_STYLES = [
+  {
+    order: "md:order-2",
+    gradient: "bg-gradient-to-br from-yellow-400 via-amber-500 to-orange-600",
+    ring: "ring-4 ring-yellow-300/60 shadow-2xl shadow-amber-500/40",
+    step: "bg-gradient-to-b from-amber-500 to-amber-700",
+    stepHeight: "h-32",
+    padding: "pt-6 pb-6",
+    medalSize: "text-5xl",
+    avatarSize: "h-24 w-24",
+    initialsSize: "text-2xl",
+    nameSize: "text-xl",
+    profitSize: "text-3xl",
+  },
+  {
+    order: "md:order-1",
+    gradient: "bg-gradient-to-br from-slate-300 via-slate-400 to-slate-600",
+    ring: "ring-2 ring-slate-200/50 shadow-xl",
+    step: "bg-gradient-to-b from-slate-400 to-slate-600",
+    stepHeight: "h-20",
+    padding: "pt-5 pb-5",
+    medalSize: "text-4xl",
+    avatarSize: "h-20 w-20",
+    initialsSize: "text-xl",
+    nameSize: "text-lg",
+    profitSize: "text-2xl",
+  },
+  {
+    order: "md:order-3",
+    gradient: "bg-gradient-to-br from-orange-300 via-amber-700 to-amber-900",
+    ring: "shadow-lg",
+    step: "bg-gradient-to-b from-amber-700 to-amber-900",
+    stepHeight: "h-12",
+    padding: "pt-4 pb-4",
+    medalSize: "text-3xl",
+    avatarSize: "h-16 w-16",
+    initialsSize: "text-lg",
+    nameSize: "text-base",
+    profitSize: "text-xl",
+  },
+];
+
 export function Leaderboard() {
-  const [activeFilter, setActiveFilter] = useState<FilterLabel>("Sempre");
+  const { user } = useAuth();
+  const isAdmin = !!user?.isadmin;
+  const visibleFilters = isAdmin
+    ? FILTER_LABELS
+    : FILTER_LABELS.filter((label) => label !== "Sempre");
+
+  const [activeFilter, setActiveFilter] = useState<FilterLabel>(isAdmin ? "Sempre" : "Ano Atual");
   const [entries, setEntries] = useState<RankingEntry[]>([]);
   const [loading, setLoading] = useState(true);
 
+  // Garante que não-admins nunca fiquem com o filtro "Sempre" ativo
   useEffect(() => {
+    if (!isAdmin && activeFilter === "Sempre") setActiveFilter("Ano Atual");
+  }, [isAdmin, activeFilter]);
+
+  useEffect(() => {
+    if (!isAdmin && activeFilter === "Sempre") return;
     setLoading(true);
     analyticsHttpService
       .getRanking(FILTER_MAP[activeFilter])
       .then((res) => setEntries(res.entries))
       .catch(() => setEntries([]))
       .finally(() => setLoading(false));
-  }, [activeFilter]);
+  }, [activeFilter, isAdmin]);
 
   const topThree = entries.slice(0, 3);
   const rest = entries.slice(3);
@@ -68,7 +125,7 @@ export function Leaderboard() {
 
       {/* Filter Tabs */}
       <div className="flex flex-wrap space-x-1 bg-muted p-1 rounded-lg w-fit">
-        {FILTER_LABELS.map((label) => (
+        {visibleFilters.map((label) => (
           <button
             key={label}
             type="button"
@@ -92,47 +149,49 @@ export function Leaderboard() {
         <>
           {/* Top 3 */}
           {topThree.length > 0 && (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-3 md:items-end pt-4">
               {topThree.map((player, index) => {
-                const colors = [
-                  "bg-gradient-to-br from-orange-500 to-red-600",
-                  "bg-gradient-to-br from-blue-500 to-blue-700",
-                  "bg-gradient-to-br from-orange-400 to-orange-600",
-                ];
+                const style = PODIUM_STYLES[index];
+                const sign = player.totalProfit >= 0 ? "+" : "-";
                 return (
-                  <Card key={player.playerId} className={`${colors[index]} text-white relative overflow-hidden`}>
-                    <CardHeader className="pb-2">
-                      <div className="flex items-center justify-between">
-                        <div className="text-2xl font-bold">{getRankIcon(player.rank)}</div>
-                        <div className="text-right">
-                          <div className="text-sm opacity-90">Lucro</div>
-                          <div className="text-2xl font-bold">
-                            R${Math.abs(player.totalProfit).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
-                          </div>
-                        </div>
-                      </div>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="flex items-center space-x-3">
-                        <Avatar className="h-12 w-12 border-2 border-white/20">
-                          <AvatarFallback className="bg-white/20 text-white font-bold">
+                  <div key={player.playerId} className={`flex flex-col ${style.order}`}>
+                    <Card
+                      className={`${style.gradient} ${style.ring} text-white relative overflow-hidden border-0 md:rounded-b-none`}
+                    >
+                      <CardContent className={`flex flex-col items-center text-center ${style.padding}`}>
+                        {index === 0 && (
+                          <Crown className="h-8 w-8 md:h-10 md:w-10 text-yellow-100 drop-shadow mb-1" />
+                        )}
+                        <div className={`${style.medalSize} leading-none mb-2`}>{getRankIcon(player.rank)}</div>
+                        <Avatar className={`${style.avatarSize} border-4 border-white/40 shadow-lg`}>
+                          <AvatarFallback className={`bg-white/20 text-white font-bold ${style.initialsSize}`}>
                             {getInitials(player.playerName)}
                           </AvatarFallback>
                         </Avatar>
-                        <div className="font-semibold">{player.playerName}</div>
-                      </div>
-                      <div className="grid grid-cols-2 gap-4 mt-4 pt-4 border-t border-white/20">
-                        <div>
-                          <div className="text-xs opacity-75">Jogos</div>
-                          <div className="font-semibold">{player.gamesPlayed}</div>
+                        <div className={`font-bold mt-3 ${style.nameSize}`}>{player.playerName}</div>
+                        <div className="text-xs uppercase tracking-wide opacity-80 mt-2">Lucro</div>
+                        <div className={`font-extrabold ${style.profitSize}`}>
+                          {sign}R${Math.abs(player.totalProfit).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
                         </div>
-                        <div>
-                          <div className="text-xs opacity-75">Aproveitamento</div>
-                          <div className="font-semibold">{player.winRate}%</div>
+                        <div className="grid grid-cols-2 gap-4 w-full mt-4 pt-3 border-t border-white/20 text-sm">
+                          <div>
+                            <div className="text-xs opacity-75">Jogos</div>
+                            <div className="font-semibold">{player.gamesPlayed}</div>
+                          </div>
+                          <div>
+                            <div className="text-xs opacity-75">Aproveitamento</div>
+                            <div className="font-semibold">{player.winRate}%</div>
+                          </div>
                         </div>
-                      </div>
-                    </CardContent>
-                  </Card>
+                      </CardContent>
+                    </Card>
+                    {/* Degrau do pódio (só desktop) */}
+                    <div
+                      className={`hidden md:flex items-center justify-center rounded-b-lg ${style.step} ${style.stepHeight}`}
+                    >
+                      <span className="text-4xl font-black text-white/80">{player.rank}º</span>
+                    </div>
+                  </div>
                 );
               })}
             </div>
