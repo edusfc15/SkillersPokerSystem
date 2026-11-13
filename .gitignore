@@ -39,3 +39,6 @@ dev.log
 .tsbuildinfo
 
 .superpowers
+
+.vercel
+.env*
