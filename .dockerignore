@@ -1,0 +1,24 @@
+# Dependências e saídas de build (reinstaladas/geradas dentro da imagem)
+**/node_modules
+**/dist
+**/.turbo
+**/.next
+apps/api/generated
+
+# Segredos locais — nunca enviar ao builder
+**/.env
+**/.env.*
+
+# Nada disso é usado pelo Dockerfile da API
+.git
+.claude
+.superpowers
+.vscode
+apps/web
+oldSkillersNet
+docs
+skills
+*.log
+fly.toml
+render.yaml
+vercel.json
