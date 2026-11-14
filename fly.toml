@@ -12,6 +12,15 @@ primary_region = 'gru'
 [env]
   JWT_EXPIRES_IN = '24h'
 
+# Migrations rodam uma vez por deploy, numa máquina temporária,
+# em vez de a cada partida (o CMD do Dockerfile custava ~6s por cold start)
+[deploy]
+  release_command = 'node_modules/.bin/prisma migrate deploy'
+
+# Sobrescreve o CMD do Dockerfile (que ainda é usado pelo Render)
+[processes]
+  app = 'node dist/main'
+
 [http_service]
   internal_port = 3001
   force_https = true
