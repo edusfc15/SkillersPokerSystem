@@ -14,6 +14,7 @@ import { CreateGamePage } from "../pages/CreateGamePage";
 import { GameDetailPage } from "../pages/GameDetailPage";
 import { RankingPage } from "../pages/RankingPage";
 import { AdminPage } from "../pages/AdminPage";
+import { SettlementPage } from "../pages/SettlementPage";
 
 export const router = createBrowserRouter([
 	{
@@ -77,6 +78,10 @@ export const router = createBrowserRouter([
 			{
 				path: "admin",
 				element: <AdminPage />,
+			},
+			{
+				path: "settlements",
+				element: <SettlementPage />,
 			},
 		],
 	},

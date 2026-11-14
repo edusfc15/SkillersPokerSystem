@@ -64,8 +64,8 @@ class GameService {
   /**
    * Registra um buy-in
    */
-  async registerBuyIn(gameId: string, data: BuyInDto): Promise<void> {
-    await gameHttpService.registerBuyIn(gameId, data);
+  async registerBuyIn(gameId: string, data: BuyInDto): Promise<GameDetail> {
+    return await gameHttpService.registerBuyIn(gameId, data);
   }
 
   /**
@@ -382,11 +382,13 @@ class GameService {
    */
   formatDateTime(date: Date | string): string {
     const dateObj = typeof date === 'string' ? new Date(date) : date;
-    return new Intl.DateTimeFormat('en-US', {
-      month: 'short',
-      day: 'numeric',
+    // pt-BR, 24h — ex.: "14/11, 16:59"
+    return new Intl.DateTimeFormat('pt-BR', {
+      day: '2-digit',
+      month: '2-digit',
       hour: '2-digit',
       minute: '2-digit',
+      hourCycle: 'h23',
     }).format(dateObj);
   }
 

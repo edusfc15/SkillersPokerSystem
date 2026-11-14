@@ -10,6 +10,8 @@ export interface Player {
   lastActivity?: string;
   lastActivityFormatted?: string;
   gamesPlayed?: number;
+  /** ISO do último buy-in do jogador em qualquer jogo (null se nunca fez) */
+  lastBuyInDate?: string | null;
   viewCount?: number;
   totalBuyIn?: number;
   totalCashout?: number;

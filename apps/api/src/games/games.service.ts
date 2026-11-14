@@ -215,7 +215,7 @@ export class GamesService {
         playerid: BigInt(playerId),
         value: totalAmount,
         chipstotal: 0, // BUY_IN: chipstotal should be empty/0
-        ispaid: true,
+        ispaid: playerId === 0, // Rake (Capile) não entra no fechamento; demais nascem não pagos
         tip: tip,
         createddate: new Date(),
         lastmodifieddate: new Date(),
@@ -273,7 +273,7 @@ export class GamesService {
         playerid: BigInt(playerId),
         value: 0, // CASH_OUT: value should be empty/0
         chipstotal: amount, // Cashout amount goes in chipstotal
-        ispaid: true,
+        ispaid: false, // Quitado pela tela de Fechamento
         tip: 0,
         createddate: new Date(),
         lastmodifieddate: new Date(),

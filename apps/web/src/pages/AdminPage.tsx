@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle, Select, SelectContent, Select
 import { Plus, X } from "lucide-react";
 import { authHttpService, type UserAdminEntry } from "../http/auth.service";
 import { useAuth } from "../contexts/auth-context";
+import { PaidRecordsAdmin } from "../components/paid-records-admin";
 
 interface PlayerEntry {
 	id: number;
@@ -232,6 +233,7 @@ export function AdminPage() {
 					</div>
 				</CardContent>
 			</Card>
+			<PaidRecordsAdmin players={players} />
 			{showCreateUser && (
 				<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
 					<div className="bg-card border border-border rounded-lg p-6 w-full max-w-md mx-4 space-y-4">

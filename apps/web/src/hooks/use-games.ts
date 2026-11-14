@@ -8,6 +8,7 @@ import type {
   BuyInDto,
   CashoutDto,
   FinishGameDto,
+  GameDetail,
 } from '../types/game';
 
 interface UseGamesReturn {
@@ -23,7 +24,8 @@ interface UseGamesReturn {
   loadGame: (id: string) => Promise<void>;
   loadGameSummary: (id: string) => Promise<void>;
   createGame: (data: CreateGameDto) => Promise<void>;
-  registerBuyIn: (gameId: string, data: BuyInDto) => Promise<void>;
+  /** Retorna o registro criado, ou null se falhar (erro fica em `error`) */
+  registerBuyIn: (gameId: string, data: BuyInDto) => Promise<GameDetail | null>;
   registerCashout: (gameId: string, data: CashoutDto) => Promise<void>;
   finishGame: (gameId: string, data: FinishGameDto) => Promise<void>;
   deleteGame: (id: string) => Promise<void>;
@@ -112,12 +114,14 @@ export function useGames(): UseGamesReturn {
     try {
       setLoading(true);
       setError(null);
-      await gameService.registerBuyIn(gameId, data);
+      const created = await gameService.registerBuyIn(gameId, data);
       // Reload current game to reflect changes
       await loadGame(gameId);
       await loadGames(); // Also reload games list
+      return created;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to register buy-in');
+      return null;
     } finally {
       setLoading(false);
     }

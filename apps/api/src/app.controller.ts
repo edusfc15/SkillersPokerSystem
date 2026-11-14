@@ -77,6 +77,7 @@ export class AppController {
 						value: true,
 						chipstotal: true,
 						tip: true,
+						createddate: true,
 					},
 				},
 			},
@@ -89,6 +90,11 @@ export class AppController {
 		return players.map((player) => {
 			// Conta games únicos agrupando por gameid
 			const uniqueGames = new Set(player.gamedetails.map(gd => gd.gameid.toString()));
+			// Último buy-in em qualquer jogo (buy-in = value > 0)
+			const lastBuyInTime = player.gamedetails.reduce((max, gd) => {
+				if (Number(gd.value || 0) <= 0 || !gd.createddate) return max;
+				return Math.max(max, gd.createddate.getTime());
+			}, 0);
 			return {
 				id: player.id,
 				name: player.name,
@@ -100,6 +106,7 @@ export class AppController {
 				lastActivity: player.lastmodifieddate.toISOString(),
 				lastActivityFormatted: this.formatDateToBrazilian(player.lastmodifieddate),
 				gamesPlayed: uniqueGames.size,
+				lastBuyInDate: lastBuyInTime > 0 ? new Date(lastBuyInTime).toISOString() : null,
 				viewCount: player.viewcount,
 				totalBuyIn: player.gamedetails.reduce((sum, gd) => sum + Number(gd.value || 0), 0),
 				totalCashout: player.gamedetails.reduce((sum, gd) => sum + Number(gd.chipstotal || 0), 0),

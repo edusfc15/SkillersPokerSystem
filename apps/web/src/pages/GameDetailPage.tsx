@@ -11,12 +11,19 @@ import {
   CheckCircle,
   AlertCircle,
   Trash2,
+  Wallet,
 } from 'lucide-react';
 import { useGames } from '../hooks/use-games';
 import { gameService } from '../services/game.service';
 import { playerService } from '../services/player.service';
 import type { BuyInDto, CashoutDto } from '../types/game';
 import type { Player } from '../http/player.service';
+import {
+  TransactionReceiptDialog,
+  buildTransactionReceipt,
+  type TransactionReceipt,
+} from '../components/buy-in-receipt-dialog';
+import { useAuth } from '../contexts/auth-context';
 
 export function GameDetailPage() {
   const { gameId } = useParams<{ gameId: string }>();
@@ -39,6 +46,10 @@ export function GameDetailPage() {
   const [buyInData, setBuyInData] = useState<BuyInDto>({ playerId: -1, amount: 0, tip: 0 });
   const [cashoutData, setCashoutData] = useState<CashoutDto>({ playerId: -1, amount: 0 });
   const [activePlayers, setActivePlayers] = useState<Player[]>([]);
+  const [receipt, setReceipt] = useState<TransactionReceipt | null>(null);
+  const { user } = useAuth();
+  // Jogos são filtrados por usuário na API, então quem registra é o usuário logado
+  const registeredBy = user?.displayName || user?.username;
 
   // Load game and players on mount
   useEffect(() => {
@@ -62,8 +73,28 @@ export function GameDetailPage() {
     e.preventDefault();
     if (!gameId) return;
     
+    // Histórico antes do registro (o `transactions` deste closure ainda não inclui o novo)
+    const previousTransactions = transactions;
+
     try {
-      await registerBuyIn(gameId, buyInData);
+      const created = await registerBuyIn(gameId, buyInData);
+      if (!created) return; // Falhou — erro exibido via `error` do hook
+
+      // value/tip chegam como Decimal do Prisma serializado ({ s, e, d }), não como number —
+      // a conversão do service trata isso (Number() resultaria em NaN → 0)
+      const [createdTx] = gameService.transformGameDetailsToTransactions([created]);
+      if (!createdTx.playerName || createdTx.playerName === 'Unknown Player') {
+        createdTx.playerName =
+          activePlayers.find(p => Number(p.id) === buyInData.playerId)?.name ?? 'Jogador';
+      }
+
+      setReceipt(
+        buildTransactionReceipt(createdTx, previousTransactions, gameId, {
+          registeredBy,
+          justRegistered: true,
+        }),
+      );
+
       setBuyInData({ playerId: -1, amount: 0, tip: 0 });
       setShowBuyInForm(false);
     } catch (error) {
@@ -169,6 +200,26 @@ export function GameDetailPage() {
   // All players (for new entries) - exclude Capile (ID 0)
   const allPlayersForSelection = activePlayers.filter(p => Number(p.id) !== 0);
 
+  // Horário do último buy-in de cada jogador, considerando todos os jogos.
+  // `lastBuyInDate` vem da API (histórico completo, carregado ao abrir a página);
+  // as transações do jogo atual cobrem buy-ins feitos depois desse carregamento.
+  const lastBuyInAt = new Map<string, number>();
+  const bumpLastBuyIn = (playerId: string, time: number) => {
+    if (time > (lastBuyInAt.get(playerId) ?? -1)) lastBuyInAt.set(playerId, time);
+  };
+  allPlayersForSelection.forEach(p => {
+    if (p.lastBuyInDate) bumpLastBuyIn(String(p.id), new Date(p.lastBuyInDate).getTime() || 0);
+  });
+  transactions.forEach(t => {
+    if (t.type === 'BUY_IN') bumpLastBuyIn(t.playerId, new Date(t.timestamp).getTime() || 0);
+  });
+
+  // Para o form de buy-in: quem fez buy-in mais recentemente (em qualquer jogo) vem primeiro;
+  // jogadores que nunca fizeram buy-in mantêm a ordem original (sort é estável)
+  const playersByLastBuyIn = [...allPlayersForSelection].sort(
+    (a, b) => (lastBuyInAt.get(String(b.id)) ?? -1) - (lastBuyInAt.get(String(a.id)) ?? -1)
+  );
+
   // Group transactions by player
   const playerSummaries = new Map<string, {
     name: string;
@@ -203,6 +254,8 @@ export function GameDetailPage() {
 
   return (
     <div className="min-h-screen bg-background">
+      <TransactionReceiptDialog receipt={receipt} onClose={() => setReceipt(null)} />
+
       {/* Header */}
       <div className="border-b border-border bg-card">
         <div className="max-w-6xl mx-auto px-4 py-6">
@@ -226,6 +279,15 @@ export function GameDetailPage() {
                 </span>
               </p>
             </div>
+            {currentGame.status !== 'ACTIVE' && user?.isadmin && (
+              <Button
+                onClick={() => navigate(`/app/settlements?gameId=${currentGame.id.toString()}`)}
+                className="flex items-center gap-2"
+              >
+                <Wallet className="w-4 h-4" />
+                Fechamento
+              </Button>
+            )}
             {currentGame.status === 'ACTIVE' && (
               <AlertDialog>
                 <AlertDialogTrigger asChild>
@@ -333,8 +395,8 @@ export function GameDetailPage() {
                     <SelectContent>
                       <SelectItem value="-1">Selecione um jogador</SelectItem>
                       {(() => {
-                        const ativos = allPlayersForSelection.filter(p => p.isactive);
-                        const inativos = allPlayersForSelection.filter(p => !p.isactive);
+                        const ativos = playersByLastBuyIn.filter(p => p.isactive);
+                        const inativos = playersByLastBuyIn.filter(p => !p.isactive);
                         return (
                           <>
                             {ativos.length > 0 && (
@@ -653,8 +715,22 @@ export function GameDetailPage() {
               {transactions.map(transaction => (
                 <div
                   key={transaction.id}
-                  className={`flex items-center justify-between p-3 rounded-lg border ${
-                    transaction.type === 'BUY_IN' ? 'border-success/20 bg-success/5' : 'border-primary/20 bg-primary/5'
+                  role="button"
+                  tabIndex={0}
+                  title="Ver comprovante"
+                  onClick={() =>
+                    setReceipt(buildTransactionReceipt(transaction, transactions, gameId, { registeredBy }))
+                  }
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setReceipt(buildTransactionReceipt(transaction, transactions, gameId, { registeredBy }));
+                    }
+                  }}
+                  className={`flex items-center justify-between p-3 rounded-lg border cursor-pointer transition-colors ${
+                    transaction.type === 'BUY_IN'
+                      ? 'border-success/20 bg-success/5 hover:bg-success/10'
+                      : 'border-primary/20 bg-primary/5 hover:bg-primary/10'
                   }`}
                 >
                   <div className="flex items-center gap-3">
@@ -682,7 +758,11 @@ export function GameDetailPage() {
                     {currentGame?.status === 'ACTIVE' && (
                       <button
                         type="button"
-                        onClick={() => handleDeleteTransaction(String(transaction.id))}
+                        onClick={(e) => {
+                          e.stopPropagation(); // não abrir o comprovante ao excluir
+                          handleDeleteTransaction(String(transaction.id));
+                        }}
+                        onKeyDown={(e) => e.stopPropagation()}
                         className="p-2 hover:bg-destructive/20 rounded-md transition-colors text-destructive"
                         title="Excluir transação"
                       >

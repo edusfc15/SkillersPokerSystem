@@ -14,7 +14,8 @@ import {
 	NavigationMenuTrigger,
 	navigationMenuTriggerStyle,
 } from "@skillers/ui";
-import { ChevronDown, Gamepad2, Home, LogOut, Menu, Settings, ShieldCheck, Trophy, User } from "lucide-react";
+import { ChevronDown, Gamepad2, Home, LogOut, Menu, Settings, ShieldCheck,
+	Wallet, Trophy, User } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/auth-context";
 import { ThemeSwitcher } from "./theme-switcher";
@@ -135,6 +136,15 @@ export function Header() {
 
 								{user?.isadmin && (
 									<NavigationMenuItem>
+										<Link to="/app/settlements" className={navigationMenuTriggerStyle()}>
+											<Wallet className="w-4 h-4 mr-2" />
+											Fechamento
+										</Link>
+									</NavigationMenuItem>
+								)}
+
+								{user?.isadmin && (
+									<NavigationMenuItem>
 										<Link to="/app/admin" className={navigationMenuTriggerStyle()}>
 											<ShieldCheck className="w-4 h-4 mr-2" />
 											Admin
@@ -207,6 +217,14 @@ export function Header() {
 												Configurações
 											</Link>
 										</DropdownMenuItem>
+										{user.isadmin && (
+											<DropdownMenuItem asChild>
+												<Link to="/app/settlements" className="flex items-center gap-2">
+													<Wallet className="w-4 h-4" />
+													Fechamento
+												</Link>
+											</DropdownMenuItem>
+										)}
 										{user.isadmin && (
 											<DropdownMenuItem asChild>
 												<Link to="/app/admin" className="flex items-center gap-2">
@@ -311,6 +329,14 @@ export function Header() {
 												Configurações
 											</Link>
 										</DropdownMenuItem>
+										{user.isadmin && (
+											<DropdownMenuItem asChild>
+												<Link to="/app/settlements" className="flex items-center gap-2">
+													<Wallet className="w-4 h-4" />
+													Fechamento
+												</Link>
+											</DropdownMenuItem>
+										)}
 										{user.isadmin && (
 											<DropdownMenuItem asChild>
 												<Link to="/app/admin" className="flex items-center gap-2">
