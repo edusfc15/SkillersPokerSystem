@@ -11,6 +11,7 @@ primary_region = 'gru'
 
 [env]
   JWT_EXPIRES_IN = '24h'
+  NODE_ENV = 'production'
 
 # Migrations rodam uma vez por deploy, numa máquina temporária,
 # em vez de a cada partida (o CMD do Dockerfile custava ~6s por cold start)
@@ -28,6 +29,21 @@ primary_region = 'gru'
   auto_start_machines = true
   min_machines_running = 0
   processes = ['app']
+
+  # Proxy decide quando a máquina está saturada e quando acordar outra
+  [http_service.concurrency]
+    type = 'requests'
+    soft_limit = 50
+    hard_limit = 100
+
+  # /health não toca no banco: não mantém o Neon acordado.
+  # Checks do Fly não contam como tráfego, então não impedem o suspend.
+  [[http_service.checks]]
+    grace_period = '10s'
+    interval = '30s'
+    timeout = '5s'
+    method = 'GET'
+    path = '/health'
 
 [[vm]]
   memory = '1gb'
