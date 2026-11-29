@@ -14,8 +14,9 @@ import {
   Button,
   Input,
 } from '@skillers/ui';
-import { AlertCircle, CheckCircle, ChevronDown, ChevronRight, Minus, Plus, Search, Wallet } from 'lucide-react';
+import { AlertCircle, CheckCircle, ChevronDown, ChevronRight, FileDown, Minus, Plus, Search, Wallet } from 'lucide-react';
 import { useAuth } from '../contexts/auth-context';
+import { exportSettlementPdf } from '../lib/settlement-pdf';
 import { gameService } from '../services/game.service';
 import {
   settlementBalance,
@@ -172,6 +173,32 @@ export function SettlementPage() {
     return { perPlayer, recordIds: all.map(r => r.id), ...settlementBalance(all) };
   }, [pending, selectedPlayers, selectedRecords]);
 
+  const [exporting, setExporting] = useState(false);
+
+  // Com seleção: exporta só os registros selecionados. Sem seleção: todos os jogadores visíveis (respeita a busca).
+  const handleExportPdf = async () => {
+    setExporting(true);
+    setError(null);
+    try {
+      const hasSelection = summary.recordIds.length > 0;
+      const players = hasSelection
+        ? summary.perPlayer.map(p => ({ playerName: p.player.playerName, records: p.records }))
+        : [...visiblePlayers]
+            .sort((a, b) => a.playerName.localeCompare(b.playerName, 'pt-BR'))
+            .map(p => ({ playerName: p.playerName, records: p.records }));
+      const subtitle = hasSelection
+        ? 'Registros selecionados'
+        : search.trim()
+          ? `Pendências filtradas por "${search.trim()}"`
+          : 'Todas as pendências';
+      await exportSettlementPdf(players, { subtitle });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Erro ao gerar PDF');
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const handleConfirm = async () => {
     setSaving(true);
     setError(null);
@@ -237,14 +264,26 @@ export function SettlementPage() {
         </Alert>
       )}
 
-      <div className="relative">
-        <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-          placeholder="Buscar jogador"
-          className="pl-9"
-        />
+      <div className="flex gap-2">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            placeholder="Buscar jogador"
+            className="pl-9"
+          />
+        </div>
+        <Button
+          variant="outline"
+          onClick={handleExportPdf}
+          disabled={exporting || loading || (summary.recordIds.length === 0 && visiblePlayers.length === 0)}
+          className="flex items-center gap-2 shrink-0"
+          title={summary.recordIds.length > 0 ? 'Exportar registros selecionados' : 'Exportar lista de pendências'}
+        >
+          <FileDown className="w-4 h-4" />
+          <span className="hidden sm:inline">{exporting ? 'Gerando...' : 'Exportar PDF'}</span>
+        </Button>
       </div>
 
       {loading ? (
